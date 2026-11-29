@@ -1,0 +1,90 @@
+@startuml to-be-context
+skinparam shadowing false
+skinparam linetype polyline
+skinparam roundcorner 6
+skinparam dpi 120
+skinparam defaultFontName Arial
+skinparam nodesep 28
+skinparam ranksep 36
+skinparam ArrowFontSize 12
+skinparam RectangleFontSize 13
+skinparam Padding 8
+skinparam packageStyle rectangle
+
+title Целевая архитектура данных\n12 месяцев
+
+together {
+  package "Операционный контур FinUnion" {
+    rectangle "FU CRM" as FuCrm
+    rectangle "FU Core" as FuCore
+    rectangle "FU Cards" as FuCards
+    rectangle "FU Loans" as FuLoans
+    rectangle "Поисковый движок\nобращений" as Search
+  }
+
+  package "Обмен и мастер-данные" {
+    rectangle "Integration Layer\n(FinUnion ESB)" as Esb
+    rectangle "MDM Customer Hub" as Mdm
+    rectangle "Kafka" as Kafka
+  }
+}
+
+together {
+  rectangle "Airflow" as Airflow
+  rectangle "PostgreSQL DWH\n(FU DWH)" as Pg
+  rectangle "Iceberg\n(Lakehouse)" as Ice
+  rectangle "Trino" as Trino
+}
+
+together {
+  rectangle "FU BI" as Bi
+  rectangle "Регулятор\n(внешний потребитель)" as Reg
+  rectangle "DataHub" as Hub
+  rectangle "Объектное хранилище" as Obj
+}
+
+FuCore --> FuCrm : клиент, договор
+FuCore --> FuCards : счёт, карта
+FuCore --> FuLoans : клиент
+FuCrm --> Search : обращение
+
+FuCrm --> Esb : клиент
+Esb --> Mdm : клиент\nValidate, Enrich
+Mdm --> Esb : золотая запись
+Esb --> FuCrm : золотая запись
+FuCards --> Esb : тариф карт
+Esb --> Mdm : тариф
+
+FuCards --> Kafka : события\nкарточных операций
+Kafka --> Ice : P4 streaming
+
+FuCore --> Airflow : счёт, договор,\nплатёж
+FuCards --> Airflow : карточная\nоперация
+FuLoans --> Airflow : кредит
+Mdm --> Airflow : клиент
+Airflow --> Pg : P3 звезда\nbatch
+Airflow --> Ice : P5 исторические\nвыгрузки, batch
+
+Pg --> Bi : витрины, звезда
+Pg --> Reg : отчётность
+Ice --> Trino : чтение
+Trino --> Bi : история
+Pg --> Hub : метаданные
+Mdm --> Hub : метаданные
+Ice --> Hub : метаданные
+
+note bottom of Obj
+  Документы и batch-файлы.
+  В Iceberg не переносятся.
+  Предмет архива не задан.
+end note
+
+note bottom of Hub
+  Каталог и lineage.
+  Владельцы не назначены.
+  Состав метаданных не задан.
+  Синхронный поток на ESB не задан.
+  Системы RetailBank на схеме нет.
+end note
+
+@enduml

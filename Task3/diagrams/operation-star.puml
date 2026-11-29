@@ -1,0 +1,36 @@
+@startuml operation-star
+skinparam shadowing false
+skinparam linetype polyline
+skinparam roundcorner 6
+skinparam dpi 140
+skinparam defaultFontName Arial
+skinparam nodesep 28
+skinparam ranksep 36
+skinparam ArrowFontSize 12
+skinparam RectangleFontSize 13
+
+title Звезда операций\nPostgreSQL DWH
+
+rectangle "dim_customer\nклиент\nзолотой идентификатор MDM" as Customer
+rectangle "dim_date\nось времени" as DateDim
+rectangle "dim_account\nсчёт" as Account
+rectangle "fact_operation\nодна операция\nвид: транзакция, платёж\nили карточная операция" as Fact
+rectangle "dim_card\nкарта" as Card
+rectangle "dim_product\nпродукт" as Product
+
+Customer --> Fact
+DateDim --> Fact
+Account --> Fact : транзакция,\nплатёж
+Card --> Fact : карточная\nоперация
+Product --> Fact
+
+note bottom of Fact
+  Меры не заданы: сумма и валюта
+  в источниках не названы.
+  Поле даты операции не задано.
+  Источник dim_product не назван.
+  Кратности связей не заданы.
+  Сегмент и тариф в звезду не входят.
+end note
+
+@enduml
