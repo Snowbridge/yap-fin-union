@@ -1,90 +1,69 @@
 @startuml to-be-context
-skinparam shadowing false
-skinparam linetype polyline
-skinparam roundcorner 6
+!include <C4/C4_Context>
+
 skinparam dpi 120
 skinparam defaultFontName Arial
-skinparam nodesep 28
-skinparam ranksep 36
-skinparam ArrowFontSize 12
-skinparam RectangleFontSize 13
-skinparam Padding 8
-skinparam packageStyle rectangle
 
-title Целевая архитектура данных\n12 месяцев
+LAYOUT_LEFT_RIGHT()
+title Целевая архитектура данных — 12 месяцев
 
-together {
-  package "Операционный контур FinUnion" {
-    rectangle "FU CRM" as FuCrm
-    rectangle "FU Core" as FuCore
-    rectangle "FU Cards" as FuCards
-    rectangle "FU Loans" as FuLoans
-    rectangle "Поисковый движок\nобращений" as Search
+Person(reg, "Регулятор", "Внешний потребитель отчётности")
+
+Enterprise_Boundary(bank, "FinUnion Group") {
+  Boundary(ops, "Операционный контур") {
+    System(core, "FU Core", "Счёт, договор, транзакция и платёж")
+    System(crm, "FU CRM", "Локальный ввод клиента и обращения")
+    System(cards, "FU Cards", "Карта, карточная операция, тариф карт")
+    System(loans, "FU Loans", "Кредит")
+    System(search, "Поисковый движок", "Поиск по обращениям")
   }
 
-  package "Обмен и мастер-данные" {
-    rectangle "Integration Layer\n(FinUnion ESB)" as Esb
-    rectangle "MDM Customer Hub" as Mdm
-    rectangle "Kafka" as Kafka
+  Boundary(bus, "Обмен и мастер-данные") {
+    System(esb, "FinUnion ESB", "Интеграционный слой. Синхронный поток не задан")
+    System(mdm, "MDM Customer Hub", "Золотая запись клиента и справочники")
+    System(kafka, "Kafka", "События карточных операций")
+  }
+
+  Boundary(analytics, "Аналитический контур") {
+    System(airflow, "Airflow", "Оркестрация batch")
+    System(dwh, "PostgreSQL DWH", "FU DWH. Отчётность и звезда операций")
+    System(ice, "Iceberg", "Исторические выгрузки и события карточных операций")
+    System(trino, "Trino", "Чтение Iceberg")
+    System(bi, "FU BI", "Витрины и история")
+    System(hub, "DataHub", "Каталог и lineage. Владельцы не назначены")
+    System(obj, "Объектное хранилище", "Документы и batch-файлы. В Iceberg не переносятся")
   }
 }
 
-together {
-  rectangle "Airflow" as Airflow
-  rectangle "PostgreSQL DWH\n(FU DWH)" as Pg
-  rectangle "Iceberg\n(Lakehouse)" as Ice
-  rectangle "Trino" as Trino
-}
+Rel(core, crm, "Передаёт", "клиент, договор")
+Rel(core, cards, "Передаёт", "счёт, карта")
+Rel(core, loans, "Передаёт данные заёмщика")
+Rel(crm, search, "Отдаёт на поиск", "обращение")
 
-together {
-  rectangle "FU BI" as Bi
-  rectangle "Регулятор\n(внешний потребитель)" as Reg
-  rectangle "DataHub" as Hub
-  rectangle "Объектное хранилище" as Obj
-}
+Rel(crm, esb, "Передаёт клиента")
+Rel(esb, mdm, "Передаёт клиента", "Validate, Enrich")
+Rel(mdm, esb, "Отдаёт золотую запись")
+Rel(esb, crm, "Возвращает золотую запись")
+Rel(cards, esb, "Передаёт тариф карт")
+Rel(esb, mdm, "Передаёт тариф")
 
-FuCore --> FuCrm : клиент, договор
-FuCore --> FuCards : счёт, карта
-FuCore --> FuLoans : клиент
-FuCrm --> Search : обращение
+Rel(cards, kafka, "Публикует события карточных операций")
+Rel(kafka, ice, "Записывает события", "streaming")
 
-FuCrm --> Esb : клиент
-Esb --> Mdm : клиент\nValidate, Enrich
-Mdm --> Esb : золотая запись
-Esb --> FuCrm : золотая запись
-FuCards --> Esb : тариф карт
-Esb --> Mdm : тариф
+Rel(core, airflow, "Отдаёт в batch", "счёт, договор, платёж")
+Rel(cards, airflow, "Отдаёт в batch", "карточная операция")
+Rel(loans, airflow, "Отдаёт в batch", "кредит")
+Rel(mdm, airflow, "Отдаёт в batch", "клиент")
+Rel(airflow, dwh, "Загружает звезду", "batch")
+Rel(airflow, ice, "Загружает исторические выгрузки", "batch")
 
-FuCards --> Kafka : события\nкарточных операций
-Kafka --> Ice : P4 streaming
+Rel(dwh, bi, "Отдаёт витрины и звезду")
+Rel(dwh, reg, "Выгружает отчётность")
+Rel(ice, trino, "Отдаёт таблицы на чтение")
+Rel(trino, bi, "Отдаёт историю")
+Rel(dwh, hub, "Отдаёт метаданные")
+Rel(mdm, hub, "Отдаёт метаданные")
+Rel(ice, hub, "Отдаёт метаданные")
 
-FuCore --> Airflow : счёт, договор,\nплатёж
-FuCards --> Airflow : карточная\nоперация
-FuLoans --> Airflow : кредит
-Mdm --> Airflow : клиент
-Airflow --> Pg : P3 звезда\nbatch
-Airflow --> Ice : P5 исторические\nвыгрузки, batch
-
-Pg --> Bi : витрины, звезда
-Pg --> Reg : отчётность
-Ice --> Trino : чтение
-Trino --> Bi : история
-Pg --> Hub : метаданные
-Mdm --> Hub : метаданные
-Ice --> Hub : метаданные
-
-note bottom of Obj
-  Документы и batch-файлы.
-  В Iceberg не переносятся.
-  Предмет архива не задан.
-end note
-
-note bottom of Hub
-  Каталог и lineage.
-  Владельцы не назначены.
-  Состав метаданных не задан.
-  Синхронный поток на ESB не задан.
-  Системы RetailBank на схеме нет.
-end note
-
+SHOW_LEGEND()
 @enduml
