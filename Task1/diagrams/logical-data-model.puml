@@ -1,0 +1,115 @@
+@startuml logical-data-model
+skinparam shadowing false
+skinparam linetype ortho
+skinparam roundcorner 6
+skinparam dpi 140
+skinparam defaultFontName Arial
+skinparam nodesep 40
+skinparam ranksep 35
+hide circle
+title Логическая модель ключевых сущностей\nFinUnion и RetailBank
+
+together {
+  entity "Сегмент" as Segment {
+    * идентификатор
+    --
+    атрибуты не заданы
+  }
+
+  entity "Клиент" as Client {
+    * идентификатор в системе-источнике
+    --
+    тип : физлицо или юрлицо
+    ФИО
+    ИНН
+    паспорт
+    телефон
+  }
+
+  entity "Обращение" as Request {
+    * идентификатор
+    --
+    атрибуты не заданы
+  }
+}
+
+entity "Договор" as Contract {
+  * идентификатор
+  --
+  атрибуты не заданы
+}
+
+together {
+  entity "Продукт" as Product {
+    * идентификатор
+    --
+    атрибуты не заданы
+  }
+
+  entity "Карта" as Card {
+    * идентификатор
+    --
+    атрибуты не заданы
+  }
+
+  entity "Счёт" as Account {
+    * идентификатор
+    --
+    атрибуты не заданы
+  }
+
+  entity "Кредит" as Loan {
+    * идентификатор
+    --
+    атрибуты не заданы
+  }
+}
+
+together {
+  entity "Тариф" as Tariff {
+    * идентификатор
+    --
+    атрибуты не заданы
+  }
+
+  entity "Операция" as Operation {
+    * идентификатор
+    --
+    вид : транзакция, платёж\nили карточная операция
+  }
+}
+
+entity "Отделение" as Branch {
+  * идентификатор
+  --
+  атрибуты не заданы
+}
+
+Client -- Segment : клиентские сегменты
+Client -- Request
+Client -- Contract : данные клиента\nи договоры
+Client -- Account
+Client -- Card
+Client -- Loan
+
+Contract -- Product
+Contract -- Account
+Contract -- Card
+Contract -- Loan
+
+Account -- Operation : платёж
+Card -- Operation : карточная операция
+
+Product .. Tariff : тип связи не задан
+
+note right of Branch
+  Связь с другими сущностями
+  источниками не задана.
+end note
+
+note bottom of Operation
+  Кратности всех связей
+  источниками не заданы.
+end note
+
+@enduml
