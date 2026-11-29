@@ -1,0 +1,34 @@
+@startuml migration-stages
+skinparam dpi 120
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam nodesep 24
+skinparam ranksep 22
+
+title Последовательность миграции\nДлительность этапов между 3 и 12 месяцами не задана
+
+rectangle "Инвентаризация\nреестр систем, таблиц,\nпотоков и владельцев" as inv
+rectangle "Промежуточный контур\nгоризонт 3 месяца\nADR 0005" as interim
+rectangle "Cutover клиента\nRB CRM на чтении\nF02 и F04 остановлены" as cust
+rectangle "Справочный MDM\nзакрыт тариф карт, P6\nпродукт, отделение и сегмент\nбез источника" as ref
+rectangle "Аналитическая платформа\nP3, P4, P5\nистория RB, пока RB DWH ещё работает" as an
+rectangle "Вывод RB DWH и RB BI\nпосле сверки\nпорог не задан" as dwh
+rectangle "RB Core → FU Core\nкросс-ссылка в MDM\nF09 и F17 прекращаются" as core
+rectangle "RB Cards → FU Cards\nпорядок относительно кредитов\nне задан" as cards
+rectangle "RB Loans → FU Loans\nпорядок относительно карт\nне задан" as loans
+rectangle "Вывод RB CRM\nи point-to-point\nкритерии 12 месяцев" as fin
+
+inv --> interim
+interim --> cust
+cust --> ref
+cust --> an
+an --> dwh
+cust --> core
+core --> cards
+core --> loans
+cards --> fin
+loans --> fin
+dwh --> fin
+
+@enduml
