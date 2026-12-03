@@ -12,11 +12,11 @@ skinparam RectangleFontSize 13
 title Звезда операций\nPostgreSQL DWH
 
 rectangle "dim_customer\nклиент\nзолотой идентификатор MDM" as Customer
-rectangle "dim_date\nось времени" as DateDim
+rectangle "dim_date\nдата операции" as DateDim
 rectangle "dim_account\nсчёт" as Account
-rectangle "fact_operation\nодна операция\nвид: транзакция, платёж\nили карточная операция" as Fact
+rectangle "fact_operation\nодна операция\nвид, дата, сумма, валюта" as Fact
 rectangle "dim_card\nкарта" as Card
-rectangle "dim_product\nпродукт" as Product
+rectangle "dim_product\nкнига и код продукта\nзатем эталон MDM" as Product
 
 Customer --> Fact
 DateDim --> Fact
@@ -25,10 +25,9 @@ Card --> Fact : карточная\nоперация
 Product --> Fact
 
 note bottom of Fact
-  Меры не заданы: сумма и валюта
-  в источниках не названы.
-  Поле даты операции не задано.
-  Источник dim_product не назван.
+  Меры: сумма и валюта.
+  Форматы даты, суммы и валюты не заданы.
+  Ключ продукта до MDM — книга и код.
   Кратности связей не заданы.
   Сегмент и тариф в звезду не входят.
 end note
