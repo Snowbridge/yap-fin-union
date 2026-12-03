@@ -1,0 +1,69 @@
+@startuml to-be-context
+!include <C4/C4_Context>
+
+skinparam dpi 120
+skinparam defaultFontName Arial
+
+LAYOUT_LEFT_RIGHT()
+title Целевая архитектура данных — 12 месяцев
+
+Person(reg, "Регулятор", "Внешний потребитель отчётности")
+
+Enterprise_Boundary(bank, "FinUnion Group") {
+  Boundary(ops, "Операционный контур") {
+    System(core, "FU Core", "Счёт, договор, транзакция и платёж")
+    System(crm, "FU CRM", "Локальный ввод клиента и обращения")
+    System(cards, "FU Cards", "Карта, карточная операция, тариф карт")
+    System(loans, "FU Loans", "Кредит")
+    System(search, "Поисковый движок", "Поиск по обращениям")
+  }
+
+  Boundary(bus, "Обмен и мастер-данные") {
+    System(esb, "FinUnion ESB", "Интеграционный слой. Синхронный поток не задан")
+    System(mdm, "MDM Customer Hub", "Золотая запись клиента и справочники")
+    System(kafka, "Kafka", "События карточных операций")
+  }
+
+  Boundary(analytics, "Аналитический контур") {
+    System(airflow, "Airflow", "Оркестрация batch")
+    System(dwh, "PostgreSQL DWH", "FU DWH. Отчётность и звезда операций")
+    System(ice, "Iceberg", "Исторические выгрузки и события карточных операций")
+    System(trino, "Trino", "Чтение Iceberg")
+    System(bi, "FU BI", "Витрины и история")
+    System(hub, "DataHub", "Каталог и lineage. Владельцы не назначены")
+    System(obj, "Объектное хранилище", "Документы и batch-файлы. В Iceberg не переносятся")
+  }
+}
+
+Rel(core, crm, "Передаёт", "клиент, договор")
+Rel(core, cards, "Передаёт", "счёт, карта")
+Rel(core, loans, "Передаёт данные заёмщика")
+Rel(crm, search, "Отдаёт на поиск", "обращение")
+
+Rel(crm, esb, "Передаёт клиента")
+Rel(esb, mdm, "Передаёт клиента", "Validate, Enrich")
+Rel(mdm, esb, "Отдаёт золотую запись")
+Rel(esb, crm, "Возвращает золотую запись")
+Rel(cards, esb, "Передаёт тариф карт")
+Rel(esb, mdm, "Передаёт тариф")
+
+Rel(cards, kafka, "Публикует события карточных операций")
+Rel(kafka, ice, "Записывает события", "streaming")
+
+Rel(core, airflow, "Отдаёт в batch", "счёт, договор, платёж")
+Rel(cards, airflow, "Отдаёт в batch", "карточная операция")
+Rel(loans, airflow, "Отдаёт в batch", "кредит")
+Rel(mdm, airflow, "Отдаёт в batch", "клиент")
+Rel(airflow, dwh, "Загружает звезду", "batch")
+Rel(airflow, ice, "Загружает исторические выгрузки", "batch")
+
+Rel(dwh, bi, "Отдаёт витрины и звезду")
+Rel(dwh, reg, "Выгружает отчётность")
+Rel(ice, trino, "Отдаёт таблицы на чтение")
+Rel(trino, bi, "Отдаёт историю")
+Rel(dwh, hub, "Отдаёт метаданные")
+Rel(mdm, hub, "Отдаёт метаданные")
+Rel(ice, hub, "Отдаёт метаданные")
+
+SHOW_LEGEND()
+@enduml
