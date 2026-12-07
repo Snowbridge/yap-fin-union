@@ -24,8 +24,8 @@ interim --> cust
 cust --> ref
 cust --> an
 cust --> core
-core --> cards
-core --> loans
+core --> cards : "ESB, счёт и карта"
+core --> loans : "ESB, данные заёмщика"
 an --> dwh
 cards --> dwh
 loans --> dwh
