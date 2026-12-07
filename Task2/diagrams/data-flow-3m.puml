@@ -1,0 +1,100 @@
+@startuml data-flow-3m
+skinparam shadowing false
+skinparam linetype polyline
+skinparam roundcorner 6
+skinparam dpi 120
+skinparam defaultFontName Arial
+skinparam nodesep 40
+skinparam ranksep 55
+skinparam ArrowFontSize 12
+skinparam RectangleFontSize 13
+skinparam Padding 10
+skinparam packageStyle rectangle
+
+title Контекстная диаграмма потоков данных\nПромежуточное состояние, 3 месяца
+
+together {
+  package "FinUnion" {
+    rectangle "CRM FinUnion\n(FU CRM)" as FuCrm
+    rectangle "Core Banking FinUnion\n(FU Core)" as FuCore
+    rectangle "Card Processing FinUnion\n(FU Cards)" as FuCards
+    rectangle "Loan System FinUnion\n(FU Loans)" as FuLoans
+  }
+
+  package "ESB и MDM" {
+    rectangle "Integration Layer\n(FinUnion ESB)" as Esb
+    rectangle "MDM Customer Hub" as Mdm
+  }
+
+  package "RetailBank" {
+    rectangle "CRM RetailBank\n(RB CRM)" as RbCrm
+    rectangle "Core Banking RetailBank\n(RB Core)" as RbCore
+    rectangle "Card Processing RetailBank\n(RB Cards)" as RbCards
+    rectangle "Loan System RetailBank\n(RB Loans)" as RbLoans
+  }
+}
+
+together {
+  rectangle "DWH\n(FU DWH)" as Dwh
+  rectangle "BI\n(FU BI)" as Bi
+  rectangle "Регулятор\n(внешний потребитель)" as Reg
+  rectangle "Каталог данных\n(DataHub)" as Hub
+}
+
+together {
+  rectangle "DWH RetailBank\n(RB DWH)" as RbDwh
+  rectangle "BI RetailBank\n(RB BI)" as RbBi
+}
+
+FuCrm --> Esb : F01 Клиент\nCreate/Update
+Esb --> FuCrm : F03 золотая запись\nUpdate
+RbCrm --> Esb : F02 Клиент\nCreate/Update
+Esb --> RbCrm : F04 золотая запись\nUpdate
+Esb --> Mdm : F01, F02\nValidate, Enrich
+Mdm --> Esb : F03, F04, F05
+
+RbCore --> Esb : F09 Счёт, Договор,\nкод продукта, Операция\nbatch, Airflow P1
+RbCards --> Esb : F10 Карта,\nОперация, batch
+RbLoans --> Esb : F11 Кредит, batch
+Esb --> Dwh : F05, F09–F11\nbatch, Aggregate
+
+FuCore -down-> Dwh : F06 Счёт, Договор,\nкод продукта, Операция\nbatch, Airflow P1, Aggregate
+FuCards -down-> Dwh : F07 Карта, Операция\nbatch, Aggregate
+FuLoans -down-> Dwh : F08 Кредит\nbatch, Aggregate
+FuCore -[hidden]right- Esb
+Esb -[hidden]right- RbCore
+FuCore -[hidden]down- Dwh
+
+Dwh --> Bi : F12 витрины\nи код продукта, Read
+Dwh --> Reg : F13 отчётность\nFinUnion, Read
+RbDwh --> Reg : F23 отчётность\nRetailBank, Read
+RbDwh --> RbBi : F24 локальные\nвитрины, Read
+Mdm --> Hub : F20 метаданные\nв каталог, Read
+Reg -[hidden]down- RbDwh
+Dwh --> Hub : F21 метаданные\nRead
+
+FuCore --> FuCrm : F14 Клиент, Договор\nRead
+FuCore --> FuCards : F15 Счёт, Карта\nRead
+FuCore --> FuLoans : F16 Клиент\nRead
+RbCore --> RbCrm : F17 Клиент, Договор,\nСчёт, Операция, Read
+RbCore --> RbCards : F18 Счёт, Карта\nRead
+RbCore --> RbLoans : F19 Клиент\nRead
+
+note bottom of Hub
+  F22. Каталог читает метаданные мастеров обеих книг:
+  FU/RB Core, FU/RB Cards, FU/RB Loans, FU/RB CRM.
+  Ядро: продукт и некарточный тариф; процессинг: тариф карт.
+  CRM: отделение, сегмент и обращение. Эти роли не описывают As-Is.
+  Стрелки F22 не дублируются; значения справочников в каталог не передаются.
+  F01–F04: Near real-time, SLA 5 минут. F05–F12: раз в сутки;
+  возраст исходных данных — не более суток.
+  F06 и F09 запускает Airflow, пайплайн P1.
+  F06–F08 идут в FU DWH напрямую, не через ESB.
+  F14–F19 — Read копии, режим не задан.
+  F13 и F23 — по календарю формы, финансовый департамент;
+  ИТ контролирует приём. F24 — локальная витрина RB BI.
+  F25 на этой схеме нет: он включается на cutover.
+  Delete на схеме нет.
+end note
+
+@enduml

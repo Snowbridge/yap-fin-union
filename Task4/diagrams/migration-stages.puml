@@ -1,0 +1,40 @@
+@startuml migration-stages
+skinparam dpi 120
+skinparam defaultFontName Arial
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam nodesep 24
+skinparam ranksep 22
+
+title Последовательность миграции\nДлительность этапов между 3 и 12 месяцами не задана
+rectangle "Инвентаризация As-Is\nисточники первичной загрузки,\nформы, потребители, партнёры" as inv
+rectangle "Контур 3 месяцев\nназначенные мастера книг\nF13 и F23 по формам" as interim
+rectangle "Допуск к read-only RB CRM\nобращения → FU CRM\nотделения и сегменты → ESB → MDM\nсверены последние изменения и формы" as crmgate
+rectangle "Cutover клиента\nRB CRM на чтении\nF02/F04 остановлены, F25 включён" as cust
+rectangle "Справочники из Core → MDM\nпродукт и некарточный тариф\nчасть RB принята до вывода ядра" as refcore
+rectangle "Аналитическая платформа\nP3, P4, P5, P7\nP5 повторяется до вывода RB DWH" as an
+rectangle "Миграция RB Core → FU Core\nпроверить обе замены у получателей\nдо снятия F18/F19\nпосле приёмки снять F09, F17–F19, F25" as core
+rectangle "RB Cards → FU Cards\nприёмка карт, операций и тарифа\nснять только ESB в RB Cards, F10, P7" as cards
+rectangle "RB Loans → FU Loans\nприёмка портфеля и штатной связи\nснять только ESB в RB Loans, F11" as loans
+rectangle "Справочный MDM\nобе книги Core и CRM,\nкарточные тарифы через FU Cards/P6" as mdm
+rectangle "Вывод RB DWH / BI\nпоследний P5 и приём форм\nзаменяющим каналом подтверждены" as dwh
+rectangle "Вывод RB CRM и point-to-point\nF17 снят, партнёрские связи учтены" as fin
+
+inv --> interim
+interim --> crmgate
+crmgate --> cust
+interim --> refcore
+refcore --> core : часть RB
+cust --> core
+cust --> an
+core --> cards : "FU Core → ESB → RB Cards\nсчёт и карта"
+core --> loans : "FU Core → ESB → RB Loans\nданные заёмщика"
+refcore --> mdm
+crmgate --> mdm
+cards --> mdm : P6
+cards --> dwh
+loans --> dwh
+an --> dwh
+dwh --> fin
+mdm --> fin
+@enduml

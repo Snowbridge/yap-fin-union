@@ -1,0 +1,129 @@
+@startuml logical-data-model
+skinparam shadowing false
+skinparam linetype ortho
+skinparam roundcorner 6
+skinparam dpi 140
+skinparam defaultFontName Arial
+skinparam nodesep 40
+skinparam ranksep 35
+hide circle
+title Логическая модель ключевых сущностей\nFinUnion и RetailBank
+
+together {
+  entity "Сегмент" as Segment {
+    * идентификатор
+    --
+    код
+    наименование
+  }
+
+  entity "Клиент" as Client {
+    * идентификатор в системе-источнике
+    --
+    тип : физлицо или юрлицо
+    ФИО
+    ИНН
+    паспорт
+    телефон
+  }
+
+  entity "Обращение" as Request {
+    * идентификатор
+    --
+    вид : претензия или консультация
+  }
+}
+
+entity "Договор" as Contract {
+  * идентификатор
+  --
+  код продукта книги
+}
+
+together {
+  entity "Продукт" as Product {
+    * идентификатор
+    --
+    код
+    наименование
+  }
+
+  entity "Карта" as Card {
+    * идентификатор
+    --
+    номер карты
+    статус
+  }
+
+  entity "Счёт" as Account {
+    * идентификатор
+    --
+    номер счёта
+    вид
+    валюта
+    статус
+  }
+
+  entity "Кредит" as Loan {
+    * идентификатор
+    --
+    вид : физлицо или бизнес
+    сумма
+    валюта
+    статус
+  }
+}
+
+together {
+  entity "Тариф" as Tariff {
+    * идентификатор
+    --
+    код
+    наименование
+  }
+
+  entity "Операция" as Operation {
+    * идентификатор
+    --
+    вид : транзакция, платёж\nили карточная операция
+    дата операции
+    сумма
+    валюта
+  }
+}
+
+entity "Отделение" as Branch {
+  * идентификатор
+  --
+  код
+  наименование
+}
+
+Client -- Segment : клиентские сегменты
+Client -- Request
+Client -- Contract : данные клиента\nи договоры
+Client -- Account
+Client -- Card
+Client -- Loan
+
+Contract -- Product
+Contract -- Account
+Contract -- Card
+Contract -- Loan
+
+Account -- Operation : платёж
+Card -- Operation : карточная операция
+
+Product .. Tariff : тип связи не задан
+
+note right of Branch
+  Связь с другими сущностями
+  источниками не задана.
+end note
+
+note bottom of Operation
+  Кратности всех связей
+  источниками не заданы.
+end note
+
+@enduml
